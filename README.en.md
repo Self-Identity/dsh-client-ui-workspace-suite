@@ -124,7 +124,7 @@ The directory-picker service is mutually exclusive: the `native` backend offers 
 ## Install
 
 1. Client sidebar → **Plugins** → **Add plugin**.
-2. Enter `dsh-client-ui-workspace-suite@1.2.4` (or choose the local source directory).
+2. Enter `dsh-client-ui-workspace-suite@1.2.5` (or choose the local source directory).
 3. **Install** → **Enable now**; restart the client if it says the change takes effect on the next start.
 4. The card must read **Enabled / Mounted**. The workspace list then switches to the tree view.
 

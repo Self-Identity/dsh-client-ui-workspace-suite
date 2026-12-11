@@ -128,6 +128,13 @@ if (!/\.dws-treeBody\{[^}]*padding-bottom:16px/.test(padded)) {
   fail('the tree body has no bottom breathing room; the last workspace/session would sit flush against the sidebar edge')
 }
 
+// The sidebar slot is scrolled by the host's scroll area; `contain` on the
+// plugin's own scroller would swallow the wheel at its internal edge and hide
+// every row past the first screenful.
+if (/\.dws-scroll\{[^}]*overscroll-behavior:contain/.test(padded)) {
+  fail('the tree scroller blocks scroll chaining; rows past its internal range would be unreachable')
+}
+
 console.log('style rules: ' + String(checked) + ' scoped rules, ' + String(variables.size) + ' host tokens, ' + String(nowrap) + ' nowrap declarations')
 console.log('style discipline: ' + String(problems.length === 0 ? 'ok' : 'failed'))
 for (const problem of problems) console.log('  FAIL  ' + problem)

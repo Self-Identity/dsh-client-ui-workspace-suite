@@ -31,7 +31,12 @@
       '.dws-button:disabled{opacity:.5;cursor:default}',
       '.dws-textButton{border:none;background:transparent;color:var(--dsw-alias-state-business-primary);cursor:pointer;',
       'padding:0;font-size:13px;line-height:20px;white-space:nowrap}',
-      '.dws-scroll{flex:1 1 auto;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}',
+      // Since 0.2.2 the sidebar slot is scrolled by the host's own scroll area
+      // (the slot sits in a max-content grid row), and this list is only one
+      // segment of that content. `contain` would swallow the wheel once this
+      // element's small internal range ends, leaving the rest of the tree
+      // unreachable; `auto` chains the wheel to the host scroller.
+      '.dws-scroll{flex:1 1 auto;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:auto}',
       '.dws-listWrap{position:relative;display:flex;flex-direction:column;flex:1 1 auto;min-height:0;min-width:0}',
       // Width chain for this plugin's own scrollbars: `--suite-scrollbar-width` (this
       // plugin's setting) then `--dsh-scrollbar-width` (the global scrollbar-tuner
