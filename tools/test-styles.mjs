@@ -121,6 +121,13 @@ if (!padded.includes('html[data-platform="darwin"].dws-pageHeader{padding-top:ca
 if (!/\.dws-pageInner\{[^}]*max-width:960px/.test(padded)) fail('.dws-pageInner is not capped at the shipped 960px column')
 if (!/\.dws-pageInner\{[^}]*margin:0auto/.test(padded)) fail('.dws-pageInner is not centred')
 
+// The shipped workspace list leaves 16px below its last row (`.list{padding-bottom:16px}`)
+// so the final entry can scroll clear of the sidebar's clipped bottom/fade and stay
+// clickable; our tree body must mirror that breathing room.
+if (!/\.dws-treeBody\{[^}]*padding-bottom:16px/.test(padded)) {
+  fail('the tree body has no bottom breathing room; the last workspace/session would sit flush against the sidebar edge')
+}
+
 console.log('style rules: ' + String(checked) + ' scoped rules, ' + String(variables.size) + ' host tokens, ' + String(nowrap) + ' nowrap declarations')
 console.log('style discipline: ' + String(problems.length === 0 ? 'ok' : 'failed'))
 for (const problem of problems) console.log('  FAIL  ' + problem)
