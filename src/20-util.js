@@ -424,6 +424,18 @@
     }
 
     /**
+     * Workspaces a safety repair must remove: a filesystem boundary with no
+     * sessions. Keeping a drive root folds every workspace on that disk into one
+     * parent row; deleting one that has sessions could strand conversations, so
+     * those are left for a manual decision instead.
+     */
+    function boundaryWorkspaces(items) {
+      return (Array.isArray(items) ? items : []).filter((item) => item !== null && typeof item === 'object'
+        && typeof item.path === 'string' && isBoundaryPath(item.path)
+        && Array.isArray(item.sessionIds) && item.sessionIds.length === 0)
+    }
+
+    /**
      * The immediate parent directory of a path, folded, or '' when it has none.
      *
      * {@link parentPathsOf} drops the POSIX root from its chain, so `/a` would look
@@ -453,9 +465,12 @@
      * One selection step, as a **pure function** of the current selection.
      *
      * The component keeps its selection in a Map keyed by {@link foldPath}; this takes
-     * and returns `{ path, remark }` entries so the four rules the user asked for can be
+     * and returns `{ path, remark }` entries so the rules the user asked for can be
      * tested without a renderer:
      *
+     *  0. a filesystem boundary (a drive root such as `C:/`, `F:\`, or the POSIX
+     *     root) is never a workspace: adding one folds every folder on that disk
+     *     into a single parent workspace;
      *  1. picking an already selected folder removes it **together with everything
      *     under it** (a selection never keeps an orphaned child);
      *  2. picking a folder that is neither an ancestor, a descendant **nor a sibling**
@@ -466,12 +481,14 @@
      *     boundary, which would silently select an entire disk just because two folders
      *     on it were chosen.
      *
-     * Returns `{ action: 'remove', keys }`, `{ action: 'conflict' }` or
-     * `{ action: 'add', paths }` (ancestors first, the pick last).
+     * Returns `{ action: 'boundary' }` (refused), `{ action: 'remove', keys }`,
+     * `{ action: 'conflict' }` or `{ action: 'add', paths }` (ancestors first, the
+     * pick last).
      */
     function selectionStep(entries, path) {
       const list = (Array.isArray(entries) ? entries : [])
         .filter((entry) => entry !== null && typeof entry === 'object' && typeof entry.path === 'string')
+      if (isBoundaryPath(path)) return { action: 'boundary' }
       const key = foldPath(path)
       if (list.some((entry) => foldPath(entry.path) === key)) {
         return {

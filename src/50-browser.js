@@ -108,6 +108,61 @@
         if (noticeTimer.current !== null) clearTimeout(noticeTimer.current)
       }, [])
 
+      // One-time repair for workspaces that point at a filesystem boundary.
+      // A drive root (e.g. `F:\`) is not a project folder; keeping it makes every
+      // workspace on that disk render as its child. Only boundary workspaces with
+      // **no sessions** are removed, so no conversation can be lost, and the
+      // remaining workspaces on that disk become independent roots again. Retries
+      // while the store is still loading and is a no-op once none are left.
+      const rootCleanupRef = React.useRef(false)
+      React.useEffect(() => {
+        if (rootCleanupRef.current) return undefined
+        rootCleanupRef.current = true
+        let disposed = false
+        let attempts = 16
+        let timer = null
+        const attemptCleanup = () => {
+          if (disposed) return
+          const read = typeof services.readWorkspaceItems === 'function' ? services.readWorkspaceItems : null
+          const remove = typeof services.deleteWorkspace === 'function' ? services.deleteWorkspace : null
+          if (read === null || remove === null) return
+          let list = null
+          try {
+            list = read()
+          } catch (reason) {
+            warn('drive-root workspace scan failed', reason)
+            return
+          }
+          if (!Array.isArray(list) || list.length === 0) {
+            // The store may not have loaded yet; keep waiting for it.
+            if (attempts > 0) {
+              attempts -= 1
+              timer = setTimeout(attemptCleanup, 800)
+            }
+            return
+          }
+          const roots = boundaryWorkspaces(list)
+          if (roots.length === 0) return
+          Promise.all(roots.map((item) => Promise.resolve()
+            .then(() => remove(item.workspaceId))
+            .then(() => item.path)
+            .catch((reason) => {
+              warn('drive-root workspace cleanup failed', reason)
+              return null
+            })))
+            .then((done) => {
+              const removed = done.filter((path) => typeof path === 'string' && path.length > 0)
+              if (removed.length > 0) showNotice(t('browser.rootCleanupNotice', { paths: removed.join(', ') }))
+            })
+            .catch(() => undefined)
+        }
+        timer = setTimeout(attemptCleanup, 1200)
+        return () => {
+          disposed = true
+          if (timer !== null) clearTimeout(timer)
+        }
+      }, [])
+
       /** Open one workspace (its blank session or reuse) and select it. */
       const openWorkspace = (workspaceId) => {
         runAction(() => boundCall(services, 'openWorkspace', workspaceId))

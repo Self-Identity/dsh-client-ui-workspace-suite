@@ -61,16 +61,21 @@
     }
 
     /** Tri-state checkbox (checked / mixed / empty) with a checkbox role. */
-    function SuiteCheck({ checked, mixed, onToggle, label }) {
+    function SuiteCheck({ checked, mixed, onToggle, label, disabled }) {
       return E('button', {
         type: 'button',
         role: 'checkbox',
         'aria-checked': mixed === true ? 'mixed' : checked === true ? 'true' : 'false',
+        'aria-disabled': disabled === true ? 'true' : undefined,
+        disabled: disabled === true,
         'aria-label': label,
-        className: 'dws-check' + (mixed === true ? ' dws-check--mixed' : ''),
+        className: 'dws-check' + (mixed === true ? ' dws-check--mixed' : '') + (disabled === true ? ' dws-check--disabled' : ''),
         onClick: (event) => {
           event.preventDefault()
           event.stopPropagation()
+          // A disabled row explains itself through the row's tooltip; the click must
+          // not reach the row either, so it would look like a silent failure.
+          if (disabled === true) return
           onToggle()
         },
       }, checked === true || mixed === true ? icon('IconCheckOutlineRegular', 12) : null)

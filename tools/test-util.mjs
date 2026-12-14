@@ -35,6 +35,7 @@ const names = [
   'usageViewOf', 'boundCall', 'USAGE_KEY',
   'directoryNames', 'packageSummary', 'enginesSummary', 'ENV_PROBE_FILES',
   'selectionStep', 'isBoundaryPath', 'isSiblingPath', 'parentPathOf', 'scrollbarWidthOf', 'mergeSettings',
+  'boundaryWorkspaces',
   'comparePathNatural', 'subtreeOfPath', 'markdownBlocks', 'markdownInline', 'isSafeHref', 'iconColorOf',
 ]
 
@@ -71,7 +72,7 @@ const {
   collectSubtree, ancestorsOf, chainForPath, formatTokens, sumBuckets, dayKey, relativeTime,
   errorMessage, timestamp, usageViewOf, boundCall, USAGE_KEY,
   directoryNames, packageSummary, enginesSummary, ENV_PROBE_FILES,
-  selectionStep, isBoundaryPath, isSiblingPath, parentPathOf, scrollbarWidthOf, mergeSettings,
+  selectionStep, isBoundaryPath, isSiblingPath, parentPathOf, scrollbarWidthOf, mergeSettings, boundaryWorkspaces,
   comparePathNatural, subtreeOfPath, markdownBlocks, markdownInline, isSafeHref, iconColorOf,
 } = exported
 
@@ -176,6 +177,15 @@ check('siblings: same drive', isSiblingPath('C:/x', 'C:/y'), true)
 check('siblings: posix root children', isSiblingPath('/a', '/b'), true)
 check('siblings: drive roots are not siblings', isSiblingPath('C:/', 'D:/'), false)
 check('siblings: different trees', isSiblingPath('F:/p/one', 'F:/q/two'), false)
+// The startup repair only touches boundary workspaces that hold no sessions: an
+// empty accidental drive root is safe to drop, a populated one is left alone.
+check('boundary workspaces: empty drive root is repaired',
+  boundaryWorkspaces([{ workspaceId: 'r', path: 'F:/', sessionIds: [] }]).map((item) => item.workspaceId).join(''), 'r')
+check('boundary workspaces: drive root with sessions is kept',
+  boundaryWorkspaces([{ workspaceId: 'r', path: 'F:/', sessionIds: ['s'] }]).length, 0)
+check('boundary workspaces: ordinary folder is kept',
+  boundaryWorkspaces([{ workspaceId: 'r', path: 'F:/JectPro', sessionIds: [] }]).length, 0)
+check('boundary workspaces: junk input', boundaryWorkspaces(null).length, 0)
 
 check('rule 1: a first pick adds only itself', pathsOf(pick([], 'C:/a/b')), 'C:/a/b')
 check('rule 1: unchecking removes the subtree', JSON.stringify(pick(['C:/a', 'C:/a/b', 'C:/a/b/c'], 'C:/a/b')),
@@ -184,7 +194,8 @@ check('rule 1: unchecking leaves the rest alone',
   JSON.stringify(pick(['C:/a', 'C:/a/b', 'C:/d'], 'C:/a/b').keys), JSON.stringify(['c:/a/b']))
 check('rule 2: an unrelated pick conflicts', pick(['C:/a'], 'D:/x').action, 'conflict')
 check('rule 2: a descendant is not a conflict', pathsOf(pick(['C:/a'], 'C:/a/b')), 'C:/a/b')
-check('rule 2: an ancestor is not a conflict', pathsOf(pick(['C:/a'], 'C:/')), 'C:/')
+check('rule 2: an ancestor is not a conflict', pathsOf(pick(['C:/a/b'], 'C:/a')), 'C:/a')
+check('rule 2: a drive-root ancestor is refused', pick(['C:/a'], 'C:/').action, 'boundary')
 check('rule 3: fills the gap to the selected ancestor', pathsOf(pick(['C:/a'], 'C:/a/b/c')), 'C:/a/b|C:/a/b/c')
 check('rule 3: adds nothing when the parent chain is solid', pathsOf(pick(['C:/a', 'C:/a/b'], 'C:/a/b/c')), 'C:/a/b/c')
 check('rule 4: a sibling pulls in the common parent', pathsOf(pick(['C:/a/x'], 'C:/a/y')), 'C:/a|C:/a/y')
@@ -193,6 +204,12 @@ check('rule 4: never pulls in a drive boundary', pathsOf(pick(['C:/x'], 'C:/y'))
 check('rule 4: never pulls in the posix root', pathsOf(pick(['/a'], '/b')), '/b')
 check('rule 4: a different tree on the same drive still conflicts',
   pick(['F:/p/one'], 'F:/q/two').action, 'conflict')
+// Rule 0: a filesystem boundary is never a workspace — adding a drive root folds
+// every folder on that disk into one parent tree (the exact accidental "F:" case).
+check('rule 0: a drive root is refused', pick([], 'C:/').action, 'boundary')
+check('rule 0: a drive root is refused even with a selection', pick(['C:/a'], 'D:/').action, 'boundary')
+check('rule 0: the posix root is refused', pick([], '/').action, 'boundary')
+check('rule 0: a folder inside a drive is fine', pathsOf(pick([], 'F:/JectPro')), 'F:/JectPro')
 
 /* --------------------------- dependencies card ---------------------------- */
 

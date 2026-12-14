@@ -220,6 +220,9 @@
       'color:var(--dsw-alias-label-primary-inverted)}',
       '.dws-check[aria-checked="true"]{border-color:transparent;background:var(--dsw-alias-state-business-primary)}',
       '.dws-check--mixed{border-color:var(--dsw-alias-state-business-primary);background:var(--dsw-alias-state-business-primary)}',
+      // Drive / filesystem roots are shown so they can be browsed open, but they are
+      // never selectable as workspaces.
+      '.dws-check--disabled{opacity:.35;cursor:default}',
 
       /* ---- picker dialog ---- */
       '.dws-dialog.dws-dialog{width:min(760px,100%);height:min(560px,100dvh - 32px);gap:0;padding:0}',

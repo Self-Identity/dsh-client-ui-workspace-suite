@@ -242,7 +242,10 @@
         }
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault()
-          toggleSelect(path)
+          // Enter/Space on a drive root only opens it: the root itself cannot be a
+          // workspace (that would swallow every folder on the disk into one tree).
+          if (isBoundaryPath(path)) setOpen(path, true)
+          else toggleSelect(path)
         }
       }
 
@@ -351,6 +354,11 @@
        */
       const applySelection = (path, remark, options) => {
         const replacing = options !== undefined && options.replace === true
+        if (isBoundaryPath(path)) {
+          setError(t('picker.error.root'))
+          return
+        }
+        setError(null)
         const step = selectionStep(replacing ? [] : selectionList(), path)
         if (step.action === 'conflict') {
           setConflict({ path, remark })
@@ -428,6 +436,9 @@
         }
         for (const entry of entries) {
           const entryKey = foldPath(entry.path)
+          // A drive / POSIX root: browsable (so its folders can be picked) but never
+          // selectable itself — adding it would fold a whole disk into one workspace.
+          const boundary = isBoundaryPath(entry.path)
           const isOpen = expanded.has(entryKey)
           const childRecord = nodes.get(entryKey)
           const hasChildren = childRecord === undefined || childRecord.status !== 'ready'
@@ -441,10 +452,16 @@
             'aria-level': depth + 1,
             'aria-expanded': hasChildren ? (isOpen ? 'true' : 'false') : undefined,
             'aria-selected': isSelected(entry.path) ? 'true' : 'false',
+            'aria-disabled': boundary ? 'true' : undefined,
             'data-path': entry.path,
+            'data-boundary': boundary ? 'true' : undefined,
             tabIndex: -1,
-            title: entry.path,
-            onClick: clickHandler(foldPath(entry.path), () => toggle(entry.path), () => toggleSelect(entry.path)),
+            title: boundary ? entry.path + ' — ' + t('picker.boundaryHint') : entry.path,
+            // A boundary row still opens on click (that is how its folders become
+            // reachable), but neither the click nor the double-click selects it.
+            onClick: clickHandler(foldPath(entry.path), () => toggle(entry.path), boundary
+              ? () => setOpen(entry.path, true)
+              : () => toggleSelect(entry.path)),
           }, [
             E('button', {
               key: 'chev',
@@ -464,6 +481,7 @@
               key: 'check',
               checked: isSelected(entry.path),
               label: entry.name,
+              disabled: boundary,
               onToggle: () => toggleSelect(entry.path),
             }),
             E('span', { key: 'icon', className: 'dws-folderIcon' },
@@ -570,6 +588,12 @@
       const submit = () => {
         const list = selectionOrder()
         if (list.length === 0) return
+        // Defense in depth: the selection rule already refuses boundaries, but a
+        // stale/restored selection must never be able to adopt a disk root.
+        if (list.some((entry) => isBoundaryPath(entry.path))) {
+          setError(t('picker.error.root'))
+          return
+        }
         const primary = list[0]
         setCreating(true)
         setError(null)
@@ -703,6 +727,10 @@
       const acceptPath = (value) => {
         const target = normalizePath(pathOf(value).trim())
         if (target.length === 0) return
+        if (isBoundaryPath(target)) {
+          setError(t('picker.error.root'))
+          return
+        }
         setError(null)
         Promise.resolve(cache.load(target))
           .then((listing) => {

@@ -47,6 +47,7 @@ Four independently switchable modules, enabled by default. Each can be turned of
 - **Inline folder creation**: hover the `＋` at the end of a row, type a name, press `Enter` (or click elsewhere). Empty names are refused; duplicates are reported inline.
 - **Path input**: paste an absolute path and press `Enter`; the ancestor chain is expanded only down to that level and focused.
 - **Nestable selection**: a new pick must be comparable with the current selection (ancestor, descendant or sibling). Siblings pull in their common parent but never the whole drive root.
+- **Drive roots are not selectable**: a partition root (e.g. `F:\`) can only be expanded for browsing; its checkbox is disabled, double-click/Enter never selects it, and typing it as a path is refused.
 - After confirming, choose which workspace to enter; the root is selected by default and `Skip` only registers the selection.
 
 ### 2. Nested workspace tree
@@ -113,6 +114,7 @@ The directory-picker service is mutually exclusive: the `native` backend offers 
 - It does not write files, except creating a sub-folder when you explicitly press `＋`.
 - It does not read the contents of your project files: the overview reads only `README.md`, and the dependencies card reads only the four files above. Directory listings carry names, not file contents.
 - It does not move sessions between workspaces: a session belongs to the `cwd` it was created with, and the host exposes no API to reassign it.
+- It never registers a drive/partition root as a workspace; on startup an accidental root workspace with no sessions is removed automatically, and the workspaces that were nested under it appear as independent entries again.
 
 ### Known limitations
 
@@ -124,7 +126,7 @@ The directory-picker service is mutually exclusive: the `native` backend offers 
 ## Install
 
 1. Client sidebar → **Plugins** → **Add plugin**.
-2. Enter `dsh-client-ui-workspace-suite@1.2.5` (or choose the local source directory).
+2. Enter `dsh-client-ui-workspace-suite@1.2.6` (or choose the local source directory).
 3. **Install** → **Enable now**; restart the client if it says the change takes effect on the next start.
 4. The card must read **Enabled / Mounted**. The workspace list then switches to the tree view.
 
