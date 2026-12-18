@@ -113,16 +113,20 @@ const ctx = {
 if (typeof plugin.apply !== 'function') problems.push('host half exports no apply function')
 else plugin.apply(ctx)
 
-// The pinned browse pair is mounted from the host half (the patch no longer
-// inserts it) and must mount in backend-then-surface order.
+// The pinned browse backend is mounted from the host half (the patch no longer
+// inserts it). Since 0.3.0 both browser surfaces are always-registered Factory
+// definitions in the web-app bundle, so the host half must NOT mount the
+// surface package again — that would double the factory registrations.
 await new Promise((resolve) => setTimeout(resolve, 10))
-if (mountedPickers.length !== 2) {
-  problems.push('expected the browse picker pair to be mounted, got ' + JSON.stringify(mountedPickers))
+if (mountedPickers.length !== 1) {
+  problems.push('expected only the browse picker backend to be mounted, got ' + JSON.stringify(mountedPickers))
 } else {
-  check('pinned picker pair order', mountedPickers, [
+  check('pinned picker backend', mountedPickers, [
     '@deepseek-ai/dsh-host-directory-picker-browse',
-    '@deepseek-ai/dsh-client-ui-directory-picker-browse',
   ])
+  if (mountedPickers.includes('@deepseek-ai/dsh-client-ui-directory-picker-browse')) {
+    problems.push('the host half mounted the browse surface package, which 0.3.0 already registers as a Factory row')
+  }
 }
 
 if (definition === null) {

@@ -7,7 +7,7 @@
 
 Workspace suite for the DSH Web client: an explorer-style picker, a nested workspace tree, a per-workspace overview page, and a root-level conversation workspace menu.
 
-> Target host: `@deepseek-ai/dsh-desktop-runtime 0.2.2-rc.5` · renderer-only bundle (no host tools, no network requests)
+> Target host: `@deepseek-ai/dsh-desktop-runtime 0.3.0-rc.4` · renderer-only bundle (no host tools, no network requests)
 
 ## Screenshots
 
@@ -95,14 +95,14 @@ The scrollbar width chain is `--suite-scrollbar-width` → the global `--dsh-scr
 |---|---|---|
 | Slot (shadow) | `sidebar.workspaces` (priority `-100`) | Replaces the whole workspace list |
 | Slot (shadow) | `conversation.hero.workspace` (priority `-1`) | Replaces the conversation workspace menu |
-| Slot (placeholder) | `sidebar.workspaces.directoryFlow`, `conversation.hero.workspace.directoryFlow` | The two add-workspace dialog seats |
-| Composition row | `directory-picker` disabled; this package's host half mounts the browse backend and its UI once the seam is free | See below |
+| Slot (placeholder) | `sidebar.workspaces.directoryFlow`, `conversation.hero.workspace.directoryFlow`, `workspace.picker.directoryFlow` | The add-workspace dialog seats (the third is the seat of the reusable workspace picker added in 0.3.0) |
+| Composition row | `directory-picker` disabled; only the browse backend is mounted by this package's host half once the seam is free (browser surfaces are always-registered in the web-app bundle since 0.3.0) | See below |
 
 ### How the picker backend is pinned
 
-The shipped `directory-picker` row is the **adaptive chooser** (`dsh-host-directory-picker-auto`): at boot it samples the host situation and mounts the matching backend (native on Windows here) plus its browser surface as **dynamic Loader entries** in the in-memory root tree. Pinning `browse` therefore means: this bundle disables that row, and its own host half (`lib/index.js`) mounts the browse backend and browse surface the same way, once `ctx.directoryPicker` is unregistered.
+The shipped `directory-picker` row is the **adaptive chooser** (`dsh-host-directory-picker-auto`): at boot it samples the host situation. Since 0.2.3-alpha.3 / 0.3.0 it mounts only its resolved Host backend as a dynamic Loader entry and advertises the choice through the page global `__DSH_DIRECTORY_PICKER_BACKEND__`; both browser surfaces (`directory.browser.web` / `directory.browser.native`) are **always-registered Component Factories** in the web-app bundle, and the chooser's browser half fills the directoryFlow holes based on that advertisement. A desktop loopback Host resolves to `native` (system dialog only, no listing), while this plugin's in-app explorer needs the browse backend's `list` / `createDirectory`. The adaptive row therefore stays disabled, and this package's host half (`lib/index.js`) mounts only `@deepseek-ai/dsh-host-directory-picker-browse` once `ctx.directoryPicker` is free — it does **not** mount `@deepseek-ai/dsh-client-ui-directory-picker-browse` any more: 0.3.0 already registers its factories, so a second mount would duplicate them.
 
-The pair cannot be two static patch rows: on a live enable the loader creates the new rows and disables the chooser row in the same update, while the native backend's unregistration is asynchronous — a statically inserted browse row would register the same `directoryPicker` service before that finishes and fail with `service "directoryPicker" has been registered at <NativeDirectoryPicker>` (observed on 0.2.2-rc.1). Mounting after the seam is free keeps both a cold boot and a live enable green; disabling the bundle unmounts the pair first and restores the adaptive chooser.
+The backend cannot be a static patch row: on a live enable the loader creates the new row and disables the chooser row in the same update, while the dynamically mounted backend's unregistration is asynchronous — a statically inserted browse row would register the same `directoryPicker` service before that finishes and fail with `service "directoryPicker" has been registered at <NativeDirectoryPicker>`. Mounting after the seam is free keeps both a cold boot and a live enable green; disabling the bundle unmounts this backend first and restores the adaptive chooser.
 
 ### Global side effect: the native directory dialog disappears
 
@@ -126,7 +126,7 @@ The directory-picker service is mutually exclusive: the `native` backend offers 
 ## Install
 
 1. Client sidebar → **Plugins** → **Add plugin**.
-2. Enter `dsh-client-ui-workspace-suite@1.2.6` (or choose the local source directory).
+2. Enter `dsh-client-ui-workspace-suite@1.3.0` (or choose the local source directory).
 3. **Install** → **Enable now**; restart the client if it says the change takes effect on the next start.
 4. The card must read **Enabled / Mounted**. The workspace list then switches to the tree view.
 
@@ -134,18 +134,19 @@ Enabling the bundle disables the shipped `directory-picker` row (see Boundaries)
 
 ## Compatibility
 
-Verified against `@deepseek-ai/dsh-desktop-runtime 0.2.2-rc.5` (the 0.2.1-rc.2 contracts remain compatible):
+Verified against `@deepseek-ai/dsh-desktop-runtime 0.3.0-rc.4` (`engines.dsh` is `^0.3.0-rc.4`; clients still on 0.2.x should install 1.2.6):
 
 | Contract | Status |
 |---|---|
-| Platform seeds `react`, `@deepseek-ai/dsh-client-store`, `@deepseek-ai/dsh-client-ui-primitives` | Present |
-| Slots `sidebar.workspaces`, `sidebar.workspaces.directoryFlow`, `conversation.hero.workspace`, `conversation.hero.workspace.directoryFlow` | Present |
-| Composition row `directory-picker` (`@deepseek-ai/dsh-host-directory-picker-auto`) | Present; once disabled, this package's host half mounts `dsh-host-directory-picker-browse` and `dsh-client-ui-directory-picker-browse` |
-| Directory-picker seam `@deepseek-ai/dsh-host-directory-picker` (`ctx.directoryPicker` service base) | Since 0.2.2 backends register as subclasses; the host half mounts by seam availability instead of registering the service itself |
+| Platform seeds `react` (React 19 since 0.2.3-alpha.2), `@deepseek-ai/dsh-client-store`, `@deepseek-ai/dsh-client-ui-primitives` | Present; the plugin uses no React 19 removed APIs |
+| Slots `sidebar.workspaces`, `sidebar.workspaces.directoryFlow`, `conversation.hero.workspace`, `conversation.hero.workspace.directoryFlow`, `workspace.picker.directoryFlow` (new in 0.3.0) | Present; all three directoryFlow seats are occupied by this package (priority `-1`) |
+| Composition row `directory-picker` (`@deepseek-ai/dsh-host-directory-picker-auto`) | Present; once disabled, this package's host half mounts only the `dsh-host-directory-picker-browse` backend (since 0.3.0 both browser surfaces are always-registered Factory rows in the web-app bundle and are no longer mounted here) |
+| Directory-picker seam `@deepseek-ai/dsh-host-directory-picker` (`ctx.directoryPicker` service base) | Backends register as subclasses; the host half mounts by seam availability instead of registering the service itself |
 | `workspace-files` row (`remote.workspaceFiles`) | Present; used by the README card and dependencies card |
-| Primitives `Menu` (portaled lists) / `MenuItemButton` / `Modal` / `HoverCard` / `MarkdownText` / `Tooltip` and the icons | Present; missing primitives fall back to built-in renderers. Since 0.2.2 `Menu` positions with CSS anchor positioning (`anchorRef` / `anchorPoint`; the old `getAnchorRect` was removed) |
+| Primitives `Menu` (portaled lists) / `MenuItemButton` / `Modal` / `HoverCard` / `MarkdownText` / `Tooltip` and the icons | Present; missing primitives fall back to built-in renderers. `Menu` positions with CSS anchor positioning (`anchorRef` / `anchorPoint`) |
 | Services `slots` / `locale` / `sessions` / `workspaces` / `uiWorkspace` / `layout` / `remote` | Present; every call goes through a tolerant wrapper |
 | `directoryPicker` service and `plugins.bundle.config` / `plugins.row.config` slots | Present; enabling and disabling the bundle both apply live, without a restart |
+| Factory / list row roots and `data-slot-*` wrappers added to slot rendering (0.2.3-alpha.2) | This plugin writes no cross-slot direct-child selectors; verified unaffected |
 
 After a client upgrade, rebuild and run the test suite before assuming a contract is still valid.
 

@@ -421,8 +421,10 @@ if (plugin === undefined) {
   if (record === null) fail('the plugin wrote no boot record')
   else if (record.stage !== 'apply-ok') fail('the boot record stopped at stage ' + String(record.stage))
   else {
-    if (record.detail === null || record.detail.registered !== 7) {
-      fail('the boot record reports ' + JSON.stringify(record.detail) + ' instead of 7 accepted seats')
+    // 8 seats since 0.3.0: the third directoryFlow hole
+    // (`workspace.picker.directoryFlow`) joins the two original holes.
+    if (record.detail === null || record.detail.registered !== 8) {
+      fail('the boot record reports ' + JSON.stringify(record.detail) + ' instead of 8 accepted seats')
     }
     if (record.detail.rejected !== 0) fail('the boot record reports rejected seats: ' + String(record.detail.rejected))
     if (!Array.isArray(record.detail.keys) || !record.detail.keys.includes('sidebar.workspaces')) {

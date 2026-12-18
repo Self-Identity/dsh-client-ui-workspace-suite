@@ -7,7 +7,7 @@
 
 把 DSH 客户端的「工作区」从一层平铺列表，升级成可浏览的目录树：选目录、看层级、看总览、开会话时选对工作区。
 
-> 目标宿主：`@deepseek-ai/dsh-desktop-runtime 0.2.2-rc.5` · 纯渲染层组合包（无 Host 工具、无网络请求）
+> 目标宿主：`@deepseek-ai/dsh-desktop-runtime 0.3.0-rc.4` · 纯渲染层组合包（无 Host 工具、无网络请求）
 
 ## 效果展示
 
@@ -95,14 +95,14 @@
 |---|---|---|
 | 插槽（影子） | `sidebar.workspaces`（priority `-100`） | 替换整个工作区列表 |
 | 插槽（影子） | `conversation.hero.workspace`（priority `-1`） | 替换会话窗口的工作区菜单 |
-| 插槽（占位） | `sidebar.workspaces.directoryFlow`、`conversation.hero.workspace.directoryFlow` | 两个添加工作区弹窗位 |
-| 组合行 | 禁用 `directory-picker`；browse 后端与其 UI 由本包 host 半区在服务空闲后挂载 | 见下 |
+| 插槽（占位） | `sidebar.workspaces.directoryFlow`、`conversation.hero.workspace.directoryFlow`、`workspace.picker.directoryFlow` | 添加工作区弹窗位（第三个是 0.3.0 新增的可复用工作区选择器的弹窗位） |
+| 组合行 | 禁用 `directory-picker`；仅 browse 后端由本包 host 半区在服务空闲后挂载（浏览器 surface 自 0.3.0 起由 web-app 组合常驻注册） | 见下 |
 
 ### 选择器后端是怎么固定的
 
-出厂的 `directory-picker` 行是**自适应选择器**（`dsh-host-directory-picker-auto`）：它在启动时判定宿主处境，再把匹配的后端（这里在 Windows 上是 native）和它的浏览器表面作为**动态 Loader 条目**挂进内存根树。因此固定 `browse` 的做法是：本组合包先禁用该行，再由本包的 host 半区（`lib/index.js`）在 `ctx.directoryPicker` 服务空闲后，按同一机制把 browse 后端与 browse 表面挂载为动态条目。
+出厂的 `directory-picker` 行是**自适应选择器**（`dsh-host-directory-picker-auto`）：它在启动时判定宿主处境。0.2.3-alpha.3 / 0.3.0 起，它只把匹配的 Host 后端作为动态 Loader 条目挂进内存根树，并通过页面全局量 `__DSH_DIRECTORY_PICKER_BACKEND__` 发布选择；两个浏览器 surface（`directory.browser.web` / `directory.browser.native`）是 web-app 组合里**常驻注册的 Component Factory**，由该自适应行的浏览器半部按发布值占位 directoryFlow。桌面回环 Host 会解析为 native（只有系统对话框，不能列目录），而本插件的应用内浏览器要 browse 后端的 `list` / `createDirectory`。因此仍禁用自适应行，由本包 host 半区（`lib/index.js`）在 `ctx.directoryPicker` 服务空闲后只挂载 `@deepseek-ai/dsh-host-directory-picker-browse` 这一个 Host 后端；**不再**挂载 `@deepseek-ai/dsh-client-ui-directory-picker-browse`——0.3.0 已常驻注册它的 factories，重复挂载会重复注册。
 
-两者不能在补丁里各自写一行：热启用组合包时，加载器会同时创建新行并停用选择器行，而 native 后端的卸载是异步的——静态插入的 browse 行会在它卸载完成前注册同名 `directoryPicker` 服务，报 `service "directoryPicker" has been registered at <NativeDirectoryPicker>`（0.2.2-rc.1 上实测）。改为「等服务空闲后再挂载」后，冷启动与在运行中的客户端里热启用都能正常挂载；禁用组合包时先卸载这一对，再恢复自适应选择器。
+后端不能在补丁里静态写一行：热启用组合包时，加载器会同时创建新行并停用选择器行，而自适应行动态挂载的后端卸载是异步的——静态插入的 browse 行会在它卸载完成前注册同名 `directoryPicker` 服务，报 `service "directoryPicker" has been registered at <NativeDirectoryPicker>`。改为「等服务空闲后再挂载」后，冷启动与在运行中的客户端里热启用都能正常挂载；禁用组合包时先卸载这个后端，再恢复自适应选择器。
 
 ### 全局副作用：系统目录对话框消失
 
@@ -126,7 +126,7 @@
 ## 安装
 
 1. 客户端侧边栏 → **插件** → **添加插件**。
-2. 填 `dsh-client-ui-workspace-suite@1.2.6`（或选择本地源码目录）。
+2. 填 `dsh-client-ui-workspace-suite@1.3.0`（或选择本地源码目录）。
 3. **安装** → **立即启用**；若提示「改动在下次启动生效」，重启客户端。
 4. 卡片显示 **已启用 / 已挂载**，工作区列表切换为树状视图。
 
@@ -134,18 +134,19 @@
 
 ## 兼容性
 
-已针对 `@deepseek-ai/dsh-desktop-runtime 0.2.2-rc.5` 验证（历史的 0.2.1-rc.2 契约仍兼容）：
+已针对 `@deepseek-ai/dsh-desktop-runtime 0.3.0-rc.4` 验证（`engines.dsh` 为 `^0.3.0-rc.4`；仍在使用 0.2.x 的客户端请安装 1.2.6）：
 
 | 契约 | 状态 |
 |---|---|
-| 平台种子 `react`、`@deepseek-ai/dsh-client-store`、`@deepseek-ai/dsh-client-ui-primitives` | 存在 |
-| 插槽 `sidebar.workspaces`、`sidebar.workspaces.directoryFlow`、`conversation.hero.workspace`、`conversation.hero.workspace.directoryFlow` | 存在 |
-| 组合行 `directory-picker`（`@deepseek-ai/dsh-host-directory-picker-auto`） | 存在；禁用后由本包 host 半区挂载 `dsh-host-directory-picker-browse` 与 `dsh-client-ui-directory-picker-browse` |
-| 目录选择 seam `@deepseek-ai/dsh-host-directory-picker`（`ctx.directoryPicker` 服务基类） | 0.2.2 起后端以子类注册；host 半区按服务空闲状态挂载，不直接注册服务 |
+| 平台种子 `react`（0.2.3-alpha.2 起为 React 19）、`@deepseek-ai/dsh-client-store`、`@deepseek-ai/dsh-client-ui-primitives` | 存在；插件未使用 React 19 移除的 API |
+| 插槽 `sidebar.workspaces`、`sidebar.workspaces.directoryFlow`、`conversation.hero.workspace`、`conversation.hero.workspace.directoryFlow`、`workspace.picker.directoryFlow`（0.3.0 新增） | 存在；三个 directoryFlow 弹窗位都由本包占位（priority `-1`） |
+| 组合行 `directory-picker`（`@deepseek-ai/dsh-host-directory-picker-auto`） | 存在；禁用后由本包 host 半区仅挂载 `dsh-host-directory-picker-browse` 后端（0.3.0 起两套浏览器 surface 已是 web-app 常驻 Factory 行，不再由本包挂载） |
+| 目录选择 seam `@deepseek-ai/dsh-host-directory-picker`（`ctx.directoryPicker` 服务基类） | 后端以子类注册；host 半区按服务空闲状态挂载，不直接注册服务 |
 | `workspace-files` 行（`remote.workspaceFiles`） | 存在；README 卡与依赖卡使用 |
-| 原语 `Menu`（portal 弹层）/ `MenuItemButton` / `Modal` / `HoverCard` / `MarkdownText` / `Tooltip` 及图标 | 存在；缺失时回退到内置渲染。0.2.2 起 `Menu` 改用 CSS 锚点定位（`anchorRef` / `anchorPoint`，旧 `getAnchorRect` 已移除） |
+| 原语 `Menu`（portal 弹层）/ `MenuItemButton` / `Modal` / `HoverCard` / `MarkdownText` / `Tooltip` 及图标 | 存在；缺失时回退到内置渲染。`Menu` 使用 CSS 锚点定位（`anchorRef` / `anchorPoint`） |
 | 服务 `slots` / `locale` / `sessions` / `workspaces` / `uiWorkspace` / `layout` / `remote` | 存在；每次调用都经过容错包装 |
 | `directoryPicker` 服务与 `plugins.bundle.config` / `plugins.row.config` 插槽 | 存在；启用/禁用组合包均可热生效（无需重启） |
+| slot 渲染新增的 Factory / list 行根与 `data-slot-*` 包裹层（0.2.3-alpha.2） | 本插件不写跨 slot 的直接子选择器，实测无影响 |
 
 客户端升级后，先重新构建并跑测试，再判断契约是否仍然有效。
 

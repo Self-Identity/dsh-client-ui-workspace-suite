@@ -108,18 +108,20 @@ if (typeof patchPath !== 'string' || !exists(patchPath)) {
   if (!/id:\s*directory-picker[\s\S]{0,40}?disabled:\s*true/.test(patch)) {
     fail('the patch does not pin the directory picker to a backend that implements list(): the explorer would have no enumeration')
   }
-  // The browse pair is mounted from the host half rather than inserted as rows:
+  // The browse backend is mounted from the host half rather than inserted as a row:
   // the chooser's dynamic native backend unregisters asynchronously during a live
-  // enable, so a static pair would race it and fail with a duplicate service.
+  // enable, so a static row would race it and fail with a duplicate service.
+  // Since 0.2.3-alpha.3 / 0.3.0 both browser surfaces are always-registered Component
+  // Factories in the web-app bundle, so only the Host backend is mounted here.
   const pickerHost = typeof hostExport === 'string' && exists(hostExport) ? read(hostExport) : ''
   if (!pickerHost.includes("'@deepseek-ai/dsh-host-directory-picker-browse'")) {
     fail('the host half does not mount the browse directory-picker backend')
   }
-  if (!pickerHost.includes("'@deepseek-ai/dsh-client-ui-directory-picker-browse'")) {
-    fail('the host half does not mount the shipped browse surface as the fallback when the picker module is off')
+  if (pickerHost.includes("'@deepseek-ai/dsh-client-ui-directory-picker-browse'")) {
+    fail('the host half must not mount the browse surface package again: since 0.3.0 the web-app bundle registers its factories')
   }
   if (!/loader\.create\(/.test(pickerHost)) {
-    fail('the host half does not mount the browse pair through the Loader')
+    fail('the host half does not mount the browse backend through the Loader')
   }
   if (patch.includes('id: workspace-suite-directory-picker-browse')) {
     fail('the patch still inserts the browse backend statically; a live enable would race the native backend')

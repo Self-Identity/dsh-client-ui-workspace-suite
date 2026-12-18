@@ -2,6 +2,22 @@
 
 本项目遵循语义化版本；每个版本对应 `package.json` 的 `version`。
 
+## 1.3.0 — 2026-12-19
+
+适配 DSH `0.3.0-rc.4`（客户端升级后整包曾因 `engines.dsh` 只允许 `<0.3.0-0` 被跳过）。
+
+### 适配
+
+- **兼容声明**：`engines.dsh` 改为 `^0.3.0-rc.4`。0.2.x 客户端请继续用 1.2.6。
+- **目录选择器后端**：0.2.3-alpha.3 / 0.3.0 起浏览器两套 surface 改为 web-app 组合里常驻注册的 Component Factory，自适应行只挂载它选中的 Host 后端。插件仍禁用 `directory-picker` 自适应行（桌面回环宿主会选 native，不能列目录），但 host 半区现在**只挂载** `@deepseek-ai/dsh-host-directory-picker-browse` 这一个 Host 后端，不再重复挂载 `@deepseek-ai/dsh-client-ui-directory-picker-browse`（0.3.0 已常驻注册它的 factories，重复挂载会重复注册）。
+- **新增弹窗位**：占用 0.3.0 新增的 `workspace.picker.directoryFlow`（可复用工作区选择器 factory 的「添加工作区」流程），priority `-1`；另外两个 directoryFlow（侧边栏、会话首页）照旧。
+- **已核对升级指南**（v0.2.2-rc.5 → v0.3.0-rc.4）：React 19、`useTheme` / responsive 标准 props、list / hoc / factory 行根、通用设置分组 slot、bundle 行包解析、`sessionPanelActivities` 等；本插件只使用 `react`、`dsh-client-store`、`dsh-client-ui-primitives` 与自有 slot / locale 注入，未使用 React 19 移除的 API，实测无报错。
+- **测试**：`test-host` 只期望挂载 browse 后端；`test-manifest` 守护「不再挂 surface 包」；`smoke` 期望 8 个席位（含 `workspace.picker.directoryFlow`）。
+
+### 验证
+
+在 DSH `0.3.0-rc.4` 的隔离环境中加载真实 profile 与数据副本：浏览器半区 `apply-ok`，8 个席位注册、0 拒绝；「添加工作区」弹窗列出 C:–G: 驱动器，输入 `F:/plugins-for-dsh` 成功选中；工作区行「更多」菜单正常打开并锚定在按钮；工作区总览面板正常渲染；无控制台错误；host 半区无挂载告警。
+
 ## 1.2.6 — 2026-12-14
 
 修复误把整个磁盘分区加为工作区、导致该盘下所有工作区被折叠成子项的问题，并从源头禁止磁盘根目录作为工作区。

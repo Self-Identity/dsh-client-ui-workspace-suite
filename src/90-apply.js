@@ -323,6 +323,15 @@
           locale: NS,
           inject: face,
         }, DirectoryExplorer)
+        // 0.3.0 added a third directory-flow hole: the reusable workspace-picker
+        // factory (`workspace.picker`). Occupy it too so that picker's "add
+        // workspace" path opens this explorer instead of leaving the flow empty.
+        registerIn('workspace.picker.directoryFlow', {
+          name: 'workspace.picker.directoryFlow',
+          priority: -1,
+          locale: NS,
+          inject: face,
+        }, DirectoryExplorer)
       }
 
       /**
